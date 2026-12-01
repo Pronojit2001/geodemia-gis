@@ -10,8 +10,8 @@
 
 Download pre-built Windows binaries from the **[Releases](https://github.com/Pronojit2001/geodemia-gis/releases)** page:
 
-- **Windows Installer**: `Geodemia GIS Setup 1.0.0.exe` — full installer with desktop shortcut and `.gmx` project file association.
-- **Portable Executable**: `Geodemia-GIS-Portable-1.0.0.exe` — single-file executable requiring no installation.
+- **Windows Installer**: [Geodemia.GIS.Setup.1.0.0.exe](https://github.com/Pronojit2001/geodemia-gis/releases/download/v1.0.0/Geodemia.GIS.Setup.1.0.0.exe) — full installer with desktop shortcut and `.gmx` project file association.
+- **Portable Executable**: [Geodemia-GIS-Portable-1.0.0.exe](https://github.com/Pronojit2001/geodemia-gis/releases/download/v1.0.0/Geodemia-GIS-Portable-1.0.0.exe) — single-file executable requiring no installation.
 
 ---
 
