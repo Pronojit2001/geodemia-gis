@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geodemia GIS</title>
+  <link rel="stylesheet" href="fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="vendor/turf.min.js"></script>
+  <script src="vendor/proj4.js"></script>
+  <script src="vendor/shp.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Titlebar & Quick Access Toolbar -->
+    <header class="titlebar">
+      <div class="titlebar-left">
+        <img src="../assets/icon.png" class="titlebar-logo" alt="Geodemia" />
+        <div class="titlebar-brand">
+          <span>GEODEMIA</span><span class="brand-accent">GIS</span>
+        </div>
+        <div class="qat-bar">
+          <button class="qat-btn" data-action="show-start-page" data-icon="newMap" title="Start Page / New Project"></button>
+          <button class="qat-btn" data-action="open-map" data-icon="openMap" title="Open Project (.gmx) (Ctrl+O)"></button>
+          <button class="qat-btn" data-action="save-map" data-icon="saveMap" title="Save Project (Ctrl+S)"></button>
+          <button class="qat-btn" data-action="undo" data-icon="undo" title="Undo (Ctrl+Z)"></button>
+          <button class="qat-btn" data-action="redo" data-icon="redo" title="Redo (Ctrl+Y)"></button>
+          <button class="qat-btn" data-action="add-data" data-icon="addData" title="Add Data (Ctrl+D)"></button>
+        </div>
+        <span class="titlebar-doc" id="docTitleLabel">Untitled.gmx</span>
+        <span class="titlebar-badge">Open Source MIT</span>
+      </div>
+      <div class="titlebar-controls">
+        <button class="win-btn" data-action="toggle-theme" title="Switch Light / Dark Studio" style="width:auto;padding:0 10px;font-size:11px;">&#9680; Theme</button>
+        <button class="win-btn" id="btnWinMin" title="Minimize">&#8211;</button>
+        <button class="win-btn" id="btnWinMax" title="Maximize">&#9633;</button>
+        <button class="win-btn close" id="btnWinClose" title="Close">&#10005;</button>
+      </div>
+    </header>
+
+    <!-- Ribbon Interface (Core + Dynamic Contextual Tabs) -->
+    <section class="ribbon-shell" id="ribbonShell">
+      <div class="ribbon-tabs">
+        <div class="ribbon-tab-list">
+          <button class="ribbon-tab project-tab" id="btnProjectTab">Project</button>
+          <button class="ribbon-tab active" data-rtab="map">Map</button>
+          <button class="ribbon-tab" data-rtab="insert">Insert</button>
+          <button class="ribbon-tab" data-rtab="analysis">Analysis</button>
+          <button class="ribbon-tab" data-rtab="view">View</button>
+          <button class="ribbon-tab" data-rtab="edit">Edit</button>
+          <button class="ribbon-tab" data-rtab="imagery">Imagery</button>
+          <button class="ribbon-tab" data-rtab="share">Share</button>
+          <!-- Contextual Tabs -->
+          <button class="ribbon-tab contextual hidden" id="ctab-feature" data-rtab="feature-layer">Feature Layer</button>
+          <button class="ribbon-tab contextual hidden" id="ctab-raster" data-rtab="raster-layer">Raster Layer</button>
+          <button class="ribbon-tab contextual hidden" id="ctab-layout" data-rtab="layout-tab">Layout</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button class="mini-icon-btn" id="btnCollapseRibbon" title="Collapse / Expand Ribbon">&#9650;</button>
+        </div>
+      </div>
+
+      <div class="ribbon-body" id="ribbonBody">
+        <!-- MAP TAB -->
+        <div class="ribbon-panel active" id="rpanel-map">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big tool-btn active" data-tool="pan" data-icon="pan">Explore</button>
+              <button class="rb-big" data-action="full-extent" data-icon="fullExtent">Full Extent</button>
+              <div class="rb-stack">
+                <button class="rb-small tool-btn" data-tool="zoom-in" data-icon="zoomIn">Zoom In</button>
+                <button class="rb-small tool-btn" data-tool="zoom-out" data-icon="zoomOut">Zoom Out</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="prev-extent" data-icon="prevExt">Previous</button>
+                <button class="rb-small" data-action="next-extent" data-icon="nextExt">Next</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="create-bookmark" data-icon="bookmark">Bookmarks</button>
+                <button class="rb-small" data-action="go-to-xy" data-icon="goXY">Go To XY</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Navigate</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big primary-pill" data-action="add-data" data-icon="addData">Add Data</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="new-feature-layer">+ New Layer</button>
+                <select class="tb-select" id="basemapSelect" title="Basemap" style="width:170px;height:23px;">
+                  <option value="geodemia-light" selected>Geodemia World Topo (Corrected)</option>
+                  <option value="geodemia-dark">Geodemia Dark Slate (Corrected)</option>
+                  <option value="esri-imagery">World Satellite (Imagery)</option>
+                  <option value="osm">OpenStreetMap (Online)</option>
+                  <option value="carto-light">Carto Light Gray</option>
+                  <option value="carto-dark">Carto Dark Matter</option>
+                  <option value="none">None (Blank Canvas)</option>
+                </select>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="add-xy">Add XY (CSV)</button>
+                <button class="rb-small" data-action="show-symbology" data-icon="symbology">Symbology</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Layer</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big tool-btn" data-tool="select-features" data-icon="selectFeat">Select</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="select-by-attributes">Select By Attributes</button>
+                <button class="rb-small" data-action="select-by-location">Select By Location</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="zoom-selected">Zoom To Selected</button>
+                <button class="rb-small" data-action="clear-selection" data-icon="clearSel">Clear</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Selection</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big tool-btn" data-tool="identify" data-icon="identify">Identify</button>
+              <button class="rb-big tool-btn" data-tool="measure" data-icon="measure">Measure</button>
+              <button class="rb-big tool-btn" data-tool="elev-profile" data-icon="hillshade">Profile</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="find-features" data-icon="find">Locate / Find</button>
+                <button class="rb-small" data-action="toggle-attr" data-icon="table">Attribute Table</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Inquiry</div>
+          </div>
+        </div>
+
+        <!-- INSERT TAB -->
+        <div class="ribbon-panel" id="rpanel-insert">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="view-data" data-icon="fullExtent">New Map</button>
+              <button class="rb-big" data-action="view-scene-globe" data-icon="scene3d">Global Scene</button>
+              <button class="rb-big" data-action="view-scene-local" data-icon="hillshade">Local Scene</button>
+              <button class="rb-big" data-action="view-layout" data-icon="layoutView">New Layout</button>
+              <button class="rb-big" data-action="view-chart" data-icon="symbology">Chart View</button>
+            </div>
+            <div class="ribbon-group-title">Project Views</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-small" data-action="new-feature-layer">+ New Feature Class</button>
+              <button class="rb-small" data-action="connect-folder">+ Add Folder</button>
+            </div>
+            <div class="ribbon-group-title">Data &amp; Connections</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-small tool-btn" data-tool="draw-point">&#9679; Point</button>
+              <button class="rb-small tool-btn" data-tool="draw-line">&#9585; Line</button>
+              <button class="rb-small tool-btn" data-tool="draw-polygon">&#11040; Polygon</button>
+              <button class="rb-small tool-btn" data-tool="draw-rect">&#9645; Rect</button>
+              <button class="rb-small tool-btn" data-tool="draw-text">A Text</button>
+              <button class="rb-small" data-action="clear-graphics" data-icon="deleteSel">Clear Graphics</button>
+            </div>
+            <div class="ribbon-group-title">Map Graphics</div>
+          </div>
+        </div>
+
+        <!-- ANALYSIS TAB -->
+        <div class="ribbon-panel" id="rpanel-analysis">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big primary-pill" data-action="show-toolbox" data-icon="toolbox">Tools</button>
+              <button class="rb-big" data-action="toggle-console" data-icon="console">Console</button>
+              <button class="rb-big" data-action="show-results">History</button>
+            </div>
+            <div class="ribbon-group-title">Geoprocessing</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="gp-buffer" data-icon="buffer">Buffer</button>
+              <button class="rb-big" data-action="gp-clip" data-icon="clip">Clip</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-intersect">Intersect</button>
+                <button class="rb-small" data-action="gp-union">Union</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-merge">Merge</button>
+                <button class="rb-small" data-action="gp-dissolve">Dissolve</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-spatial-join">Spatial Join</button>
+                <button class="rb-small" data-action="gp-near">Near Distance</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-stats">Summary Stats</button>
+                <button class="rb-small" data-action="gp-zonal">Zonal Statistics</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Tools Gallery</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-small tool-btn" data-tool="elev-profile" data-icon="hillshade">Elevation Profile</button>
+              <button class="rb-small" data-action="gp-voronoi">Thiessen Polygons</button>
+              <button class="rb-small" data-action="gp-fishnet">Create Fishnet</button>
+            </div>
+            <div class="ribbon-group-title">Exploratory &amp; Grid</div>
+          </div>
+        </div>
+
+        <!-- VIEW TAB -->
+        <div class="ribbon-panel" id="rpanel-view">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="toggle-toc" data-icon="toc">Contents</button>
+              <button class="rb-big" data-action="show-catalog" data-icon="catalog">Catalog Pane</button>
+              <button class="rb-big" data-action="show-symbology" data-icon="symbology">Symbology</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="toggle-overview">Overview Map</button>
+                <button class="rb-small" data-action="toggle-magnifier" data-icon="magnifier">Magnifier (3x)</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Windows</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <div class="rb-stack">
+                <button class="rb-small" data-action="toggle-grid">Graticule Grid</button>
+                <button class="rb-small" data-action="crs-dialog">Coordinate System</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" id="btnPauseDraw" data-action="toggle-pause">Pause Drawing</button>
+                <select class="tb-select" id="scaleCombo" title="Map Scale" style="width:120px;height:23px;">
+                  <option value="10000">1:10,000</option>
+                  <option value="25000">1:25,000</option>
+                  <option value="50000">1:50,000</option>
+                  <option value="100000">1:100,000</option>
+                  <option value="250000">1:250,000</option>
+                  <option value="500000">1:500,000</option>
+                  <option value="1000000">1:1,000,000</option>
+                  <option value="5000000">1:5,000,000</option>
+                  <option value="custom" selected>Custom Scale</option>
+                </select>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Display &amp; Link</div>
+          </div>
+        </div>
+
+        <!-- EDIT TAB -->
+        <div class="ribbon-panel" id="rpanel-edit">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big green-btn" id="btnToggleEditing" data-action="toggle-editing">&#9998; Start Edit</button>
+              <button class="rb-big" id="btnSaveEdits" data-action="save-edits" data-icon="saveMap" disabled>Save Edits</button>
+            </div>
+            <div class="ribbon-group-title">Manage Edits</div>
+          </div>
+
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big tool-btn editor-only" data-tool="create-feature" disabled>+ Create</button>
+              <button class="rb-big tool-btn editor-only" data-tool="edit-move" disabled>&#10021; Modify</button>
+              <div class="rb-stack">
+                <button class="rb-small editor-only" data-action="toggle-edit-attrs" disabled>Attributes Pane</button>
+                <button class="rb-small editor-only" data-action="merge-selected" disabled>Merge Selected</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small editor-only" id="btnSnapping" data-action="toggle-snapping" disabled>&#129522; Snapping On</button>
+                <button class="rb-small" data-action="delete-selected" data-icon="deleteSel">Delete Selected</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Features &amp; Snapping</div>
+          </div>
+        </div>
+
+        <!-- IMAGERY TAB -->
+        <div class="ribbon-panel" id="rpanel-imagery">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="gp-hillshade" data-icon="hillshade">Hillshade</button>
+              <button class="rb-big" data-action="gp-slope" data-icon="scene3d">Slope</button>
+              <button class="rb-big" data-action="gp-aspect">Aspect</button>
+              <button class="rb-big" data-action="gp-contours" data-icon="contours">Contour</button>
+            </div>
+            <div class="ribbon-group-title">Surface Analysis</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-flow-dir">Flow Direction (D8)</button>
+                <button class="rb-small" data-action="gp-flow-accum">Flow Accumulation</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="gp-zonal">Zonal Statistics</button>
+                <button class="rb-small" id="btnSwipeToggleImg" data-action="toggle-swipe">Layer Swipe</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Spatial &amp; Raster Tools</div>
+          </div>
+        </div>
+
+        <!-- SHARE TAB -->
+        <div class="ribbon-panel" id="rpanel-share">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big primary-pill" data-action="export-map-png" data-icon="printMap">Export PNG</button>
+              <button class="rb-big" data-action="export-map-svg" data-icon="share">Export SVG</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="save-map">Save Project (.gmx)</button>
+                <button class="rb-small" data-action="export-layer-geojson">Export Layer (GeoJSON)</button>
+                <button class="rb-small" data-action="export-layer-csv">Export Table (CSV)</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Export Map &amp; Data</div>
+          </div>
+        </div>
+
+        <!-- CONTEXTUAL TAB: FEATURE LAYER -->
+        <div class="ribbon-panel" id="rpanel-feature-layer">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="show-symbology" data-icon="symbology">Symbology</button>
+              <button class="rb-big" id="btnSwipeToggleFeat" data-action="toggle-swipe">Swipe</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="layer-props">Layer Properties</button>
+                <button class="rb-small" data-action="zoom-active-layer">Zoom To Layer</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Appearance</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="toggle-active-labels">Label</button>
+              <button class="rb-big" data-action="toggle-attr" data-icon="table">Data Table</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="join-active-layer">Joins -> Add Join</button>
+                <button class="rb-small" data-action="create-from-selected">Layer From Selected</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="view-chart">Create Chart</button>
+                <button class="rb-small" data-action="export-layer-geojson">Export Features</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Labeling &amp; Data</div>
+          </div>
+        </div>
+
+        <!-- CONTEXTUAL TAB: RASTER LAYER -->
+        <div class="ribbon-panel" id="rpanel-raster-layer">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="show-symbology" data-icon="symbology">Symbology</button>
+              <button class="rb-big" data-action="toggle-swipe">Swipe</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="raster-terrain">Terrain Stretch</button>
+                <button class="rb-small" data-action="raster-hillshade">Hillshade Stretch</button>
+              </div>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="raster-geodemia">Geodemia Ramp</button>
+                <button class="rb-small" data-action="raster-hydro">Hydrology Ramp</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Raster Appearance</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-small" data-action="gp-hillshade">Hillshade</button>
+              <button class="rb-small" data-action="gp-slope">Slope</button>
+              <button class="rb-small" data-action="gp-contours">Contours</button>
+              <button class="rb-small" data-action="gp-zonal">Zonal Stats</button>
+            </div>
+            <div class="ribbon-group-title">Surface Tools</div>
+          </div>
+        </div>
+
+        <!-- CONTEXTUAL TAB: LAYOUT -->
+        <div class="ribbon-panel" id="rpanel-layout-tab">
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big" data-action="page-setup" data-icon="layoutView">Page Setup</button>
+              <div class="rb-stack">
+                <button class="rb-small" data-action="layout-whole-page">Zoom Whole Page</button>
+                <button class="rb-small" data-action="layout-zoom-100">Zoom 1:1</button>
+              </div>
+            </div>
+            <div class="ribbon-group-title">Page &amp; Navigation</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-small" data-action="insert-title">+ Title</button>
+              <button class="rb-small" data-action="insert-text">+ Dynamic Text</button>
+              <button class="rb-small" data-action="insert-legend">+ Legend</button>
+              <button class="rb-small" data-action="insert-north">+ North Arrow</button>
+              <button class="rb-small" data-action="insert-scalebar">+ Scale Bar</button>
+              <button class="rb-small" data-action="insert-neatline">+ Neatline</button>
+            </div>
+            <div class="ribbon-group-title">Map Surrounds</div>
+          </div>
+          <div class="ribbon-group">
+            <div class="ribbon-group-items">
+              <button class="rb-big primary-pill" data-action="export-map-png" data-icon="printMap">Export Layout</button>
+            </div>
+            <div class="ribbon-group-title">Export</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 3-Pane + Bottom Workspace -->
+    <div class="workspace">
+      <!-- Left Dock: Contents -->
+      <aside class="dock-left" id="dockLeft">
+        <div class="panel-header">
+          <span>Contents</span>
+          <button class="panel-close" data-action="toggle-toc">&times;</button>
+        </div>
+        <div class="toc-toolbar">
+          <button class="toc-mode-btn active" data-toc-mode="order">Order</button>
+          <button class="toc-mode-btn" data-toc-mode="source">Source</button>
+          <button class="toc-mode-btn" data-toc-mode="visibility">Visible</button>
+          <button class="toc-mode-btn" data-toc-mode="selection">Select</button>
+        </div>
+        <div class="toc-body" id="tocBody">
+          <div class="dataframe-header">
+            <span>&#128506; Map</span>
+            <button class="mini-icon-btn" data-action="crs-dialog" id="tocCrsBtn">EPSG:4326</button>
+          </div>
+          <div id="tocLayersList"></div>
+        </div>
+      </aside>
+
+      <div class="resizer-v" id="resizerLeft"></div>
+
+      <!-- Center: View Tabs + Canvas + Bottom Dock -->
+      <main class="center-col">
+        <div class="view-tabs-bar">
+          <div class="view-tabs-left">
+            <button class="canvas-tab active" id="btnDataView" data-action="view-data">&#127758; Map</button>
+            <button class="canvas-tab" id="btnSceneView" data-action="view-scene">&#129482; 3D Scene</button>
+            <button class="canvas-tab" id="btnLayoutView" data-action="view-layout">&#128195; Layout</button>
+            <button class="canvas-tab" id="btnChartView" data-action="view-chart">&#128202; Chart</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:4px;">
+            <button class="mini-icon-btn" data-action="refresh" title="Refresh (F5)">&#8635; Refresh</button>
+            <button class="mini-icon-btn" data-action="manage-bookmarks">&#128278; Bookmarks</button>
+          </div>
+        </div>
+
+        <div class="viewport-wrap" id="viewportWrap">
+          <canvas id="mapCanvas"></canvas>
+
+          <!-- 3D Scene Controls Pill -->
+          <div class="floating-hud scene3d-hud hidden" id="scene3dHud">
+            <select class="tb-select" id="sceneModeSelect" style="height:22px;">
+              <option value="globe">Global 3D Globe</option>
+              <option value="local">Local 3D Terrain</option>
+            </select>
+            <span>Exag:</span>
+            <input type="range" id="sceneExagSlider" min="0.5" max="5" step="0.25" value="2.2" style="width:75px;" />
+            <span>Extrude:</span>
+            <select class="tb-select" id="sceneExtrudeSelect" style="height:22px;max-width:100px;">
+              <option value="">None</option>
+            </select>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;">
+              <input type="checkbox" id="sceneWireframeChk" /> Wireframe
+            </label>
+            <button class="btn" id="btnReset3DCam" style="padding:2px 8px;font-size:10.5px;">Reset</button>
+          </div>
+
+          <!-- Chart View Controls -->
+          <div class="floating-hud chart-hud hidden" id="chartHud">
+            <select class="tb-select" id="chartLayerSelect" style="max-width:140px;"></select>
+            <select class="tb-select" id="chartTypeSelect">
+              <option value="bar">Bar Chart</option>
+              <option value="hist">Histogram</option>
+              <option value="scatter">Scatter Plot</option>
+            </select>
+            <select class="tb-select" id="chartFieldSelect" style="max-width:120px;"></select>
+            <select class="tb-select hidden" id="chartYFieldSelect" style="max-width:120px;"></select>
+          </div>
+
+          <!-- Exploratory Elevation Profile HUD -->
+          <div class="floating-hud elev-hud hidden" id="elevProfileHud">
+            <div class="hud-header">
+              <span>Elevation Profile</span>
+              <button class="panel-close" id="btnCloseElevProfile">&times;</button>
+            </div>
+            <div style="padding:8px 10px;">
+              <div id="elevStatsLine" style="font-size:11px;color:var(--geo-text-muted);margin-bottom:6px;">
+                Click points across a loaded Raster/DEM layer, double-click to sample Elevation Profile.
+              </div>
+              <canvas id="elevProfileCanvas" width="510" height="145" style="width:100%;border:1px solid var(--geo-border);border-radius:4px;background:#fff;"></canvas>
+            </div>
+          </div>
+
+          <!-- Floating Identify Window -->
+          <div class="floating-hud identify-hud hidden" id="identifyHud">
+            <div class="hud-header">
+              <span>Pop-up / Identify</span>
+              <button class="panel-close" id="btnCloseIdentify">&times;</button>
+            </div>
+            <div class="identify-body" id="identifyBody">
+              <div style="color:var(--geo-text-muted);">Click any feature on the map to inspect its attributes.</div>
+            </div>
+          </div>
+
+          <!-- Floating Measure Window -->
+          <div class="floating-hud measure-hud hidden" id="measureHud">
+            <div class="hud-header">
+              <span>Measure Distance &amp; Area</span>
+              <button class="panel-close" id="btnCloseMeasure">&times;</button>
+            </div>
+            <div class="measure-body">
+              <div class="grid-2" style="margin-bottom:8px;">
+                <button class="btn" id="btnMeasureLine">Line</button>
+                <button class="btn" id="btnMeasureArea">Area</button>
+              </div>
+              <div class="form-group">
+                <label class="form-label">Units</label>
+                <select class="form-control" id="measureUnitSelect">
+                  <option value="km">Kilometers / Sq Km</option>
+                  <option value="m">Meters / Hectares</option>
+                  <option value="mi">Miles / Sq Mi</option>
+                </select>
+              </div>
+              <div id="measureOutput" style="font-family:var(--font-mono);font-size:12px;padding:6px;background:var(--geo-panel-alt);border-radius:4px;">
+                Click map to measure. Double-click to finish.
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Create Features Palette -->
+          <div class="floating-hud create-features-hud hidden" id="createFeaturesHud">
+            <div class="hud-header">
+              <span>Create Features</span>
+              <button class="panel-close" id="btnCloseCreateFeatures">&times;</button>
+            </div>
+            <div style="padding:10px;">
+              <div class="form-group">
+                <label class="form-label">Target Editable Layer</label>
+                <select class="form-control" id="editTargetLayer"></select>
+              </div>
+              <div id="editInstruction" style="font-size:11px;color:var(--geo-text-muted);line-height:1.4;">
+                Select + Create and click on the map to digitize geometry. Double-click to finish lines/polygons.
+              </div>
+            </div>
+          </div>
+
+          <!-- Floating Overview Map -->
+          <div class="floating-hud overview-hud hidden" id="overviewHud">
+            <div class="hud-header">
+              <span>Overview</span>
+              <button class="panel-close" data-action="toggle-overview">&times;</button>
+            </div>
+            <canvas id="overviewCanvas"></canvas>
+          </div>
+
+          <!-- Floating Magnifier Window -->
+          <div class="floating-hud magnifier-hud hidden" id="magnifierHud">
+            <div class="hud-header">
+              <span>Magnifier (3x)</span>
+              <button class="panel-close" data-action="toggle-magnifier">&times;</button>
+            </div>
+            <canvas id="magnifierCanvas"></canvas>
+          </div>
+
+          <!-- Floating Edit Attributes Window -->
+          <div class="floating-hud edit-attrs-hud hidden" id="editAttrsHud">
+            <div class="hud-header">
+              <span>Attributes (Edit)</span>
+              <button class="panel-close" id="btnCloseEditAttrs">&times;</button>
+            </div>
+            <div class="identify-body" id="editAttrsBody">
+              <div style="color:var(--geo-text-muted);">Select a feature while editing to modify its attributes.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="resizer-h" id="resizerBottom"></div>
+
+        <!-- Bottom Dock: Attribute Table + Geodemia Console -->
+        <section class="dock-bottom hidden" id="dockBottom">
+          <div class="bottom-bar">
+            <div class="bottom-tabs">
+              <button class="bottom-tab active" data-bottom-tab="attr">Attribute Table</button>
+              <button class="bottom-tab" data-bottom-tab="console">Geodemia Console</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span id="attrLayerTitle" style="font-size:11px;font-weight:600;color:var(--geo-primary);"></span>
+              <button class="panel-close" style="color:var(--geo-text-muted);" data-action="close-bottom">&times;</button>
+            </div>
+          </div>
+
+          <div id="bottomAttrPane" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+            <div class="attr-toolbar">
+              <select class="tb-select" id="attrLayerSelect" style="min-width:160px;"></select>
+              <input type="text" class="tb-input" id="attrSearchInput" placeholder="Filter rows..." style="width:150px;" />
+              <button class="tb-btn" id="btnAttrAll">All</button>
+              <button class="tb-btn" id="btnAttrSelected">Selected</button>
+              <div class="tb-sep"></div>
+              <button class="tb-btn" data-action="select-by-attributes">Select By Attributes</button>
+              <button class="tb-btn" data-action="field-calculator">Field Calculator</button>
+              <button class="tb-btn" data-action="add-field">+ Add Field</button>
+              <button class="tb-btn" data-action="field-stats">Statistics</button>
+              <button class="tb-btn" data-action="export-layer-csv">Export CSV</button>
+              <span id="attrCountLabel" style="margin-left:auto;font-size:11px;color:var(--geo-text-muted);"></span>
+            </div>
+            <div class="attr-table-wrap">
+              <table class="attr-table" id="attrTable"></table>
+            </div>
+            <div class="attr-footer">
+              <div class="attr-nav-group">
+                <button class="mini-icon-btn" id="btnRecFirst" title="First Record">|&#9664;</button>
+                <button class="mini-icon-btn" id="btnRecPrev" title="Previous Record">&#9664;</button>
+                <span id="attrRecIndicator" style="font-family:var(--font-mono);padding:0 4px;">0 / 0</span>
+                <button class="mini-icon-btn" id="btnRecNext" title="Next Record">&#9654;</button>
+                <button class="mini-icon-btn" id="btnRecLast" title="Last Record">&#9654;|</button>
+              </div>
+              <div class="attr-nav-group">
+                <button class="tb-btn" id="btnAttrAllFooter" style="height:20px;font-size:10.5px;">Show All</button>
+                <button class="tb-btn" id="btnAttrSelFooter" style="height:20px;font-size:10.5px;">Show Selected</button>
+                <span id="attrFooterCount" style="color:var(--geo-text-muted);margin-left:6px;">(0 out of 0 Selected)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="console-pane" id="bottomConsolePane">
+            <div class="console-output" id="consoleOutput">
+              <div><span style="color:#06D9FA;">Geodemia GIS Interactive Console</span> — Type <span style="color:#7EAC63;">help()</span> for commands (e.g. <code>layers()</code>, <code>buffer('LayerName', 1.5)</code>, <code>zoomTo('LayerName')</code>).</div>
+            </div>
+            <div class="console-input-row">
+              <span class="console-prompt">&gt;&gt;&gt;</span>
+              <input type="text" class="console-input" id="consoleInput" placeholder="Enter expression or command..." />
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div class="resizer-v" id="resizerRight"></div>
+
+      <!-- Right Dock: Catalog, Geoprocessing (Docked Tool Runner), Symbology, Search, Results -->
+      <aside class="dock-right" id="dockRight">
+        <div class="panel-header">
+          <span id="rightPanelTitle">Catalog &amp; Geoprocessing</span>
+          <button class="panel-close" data-action="close-right">&times;</button>
+        </div>
+        <div class="dock-tabs">
+          <button class="dock-tab active" data-right-tab="catalog">Catalog</button>
+          <button class="dock-tab" data-right-tab="toolbox">Geoproc</button>
+          <button class="dock-tab" data-right-tab="symbology">Symbology</button>
+          <button class="dock-tab" data-right-tab="search">Search</button>
+          <button class="dock-tab" data-right-tab="results">History</button>
+        </div>
+
+        <div class="dock-pane active" id="pane-catalog">
+          <div style="display:flex;gap:6px;margin-bottom:8px;">
+            <button class="btn" style="flex:1;" data-action="connect-folder">+ Add Folder</button>
+            <button class="btn" data-action="refresh-catalog" title="Refresh Catalog">&#8635;</button>
+          </div>
+          <div id="catalogTree"></div>
+        </div>
+
+        <div class="dock-pane" id="pane-toolbox">
+          <div id="gpToolListView">
+            <input type="text" class="form-control" id="gpFilterInput" placeholder="Find geoprocessing tools..." style="margin-bottom:8px;" />
+            <div id="toolboxTree"></div>
+          </div>
+          <div id="gpToolRunnerView" class="hidden"></div>
+        </div>
+
+        <div class="dock-pane" id="pane-symbology">
+          <div id="symbologySideBody">
+            <div style="color:var(--geo-text-muted);font-size:11px;">Select a layer in Contents to configure Symbology.</div>
+          </div>
+        </div>
+
+        <div class="dock-pane" id="pane-search">
+          <input type="text" class="form-control" id="searchSidebarInput" placeholder="Search tools, layers, or features..." style="margin-bottom:8px;" />
+          <div id="searchSidebarResults"></div>
+        </div>
+
+        <div class="dock-pane" id="pane-results">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-weight:600;font-size:11.5px;">Geoprocessing History</span>
+            <button class="btn" id="btnClearResults" style="padding:3px 8px;font-size:10.5px;">Clear</button>
+          </div>
+          <div id="gpResultsList">
+            <div style="color:var(--geo-text-muted);font-size:11px;">No geoprocessing tools executed yet.</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Status Bar -->
+    <footer class="statusbar">
+      <div class="status-group">
+        <span id="statusToolHint">Ready — Geodemia GIS</span>
+        <span class="status-pill" id="statusSelectedPill">Selected: 0</span>
+      </div>
+      <div class="status-group">
+        <span id="statusDrawingBadge" style="color:#7EAC63;font-weight:600;">&#9679; Active</span>
+        <span class="status-pill" id="statusCoords" title="Click to toggle DD / DMS">0.0000, 0.0000 DD</span>
+        <span class="status-pill" id="statusScale">1 : 250,000</span>
+        <span class="status-pill" id="statusCrs" data-action="crs-dialog">WGS 84 (EPSG:4326)</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ArcGIS-Pro-Style Start Page (Open on launch, Zero example clutter) -->
+  <div class="start-page open" id="startPage">
+    <div class="start-hero">
+      <div style="display:flex;align-items:center;gap:14px;">
+        <img src="../assets/icon.png" style="width:52px;height:52px;border-radius:50%;background:#fff;padding:3px;" />
+        <div>
+          <h1 style="margin:0;font-family:var(--font-display);font-size:24px;letter-spacing:0.5px;">GEODEMIA <span style="color:#06D9FA;">GIS</span></h1>
+          <div style="font-size:12px;opacity:0.85;margin-top:2px;">Open-Source (MIT) Desktop GIS — 2D Mapping, 3D Scenes, Spatial Analysis &amp; Print Layouts</div>
+        </div>
+      </div>
+      <button class="btn" id="btnCloseStartPage" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.3);">Go to Workspace &#8594;</button>
+    </div>
+    <div class="start-grid">
+      <div>
+        <h3 style="margin:0 0 12px;font-family:var(--font-display);color:var(--geo-navy);">Recent Projects</h3>
+        <div id="recentProjectsList" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="padding:16px;border:1px dashed var(--geo-border-strong);border-radius:6px;color:var(--geo-text-muted);font-size:12px;">
+            No recent projects yet. Choose a blank template on the right or open an existing <code>.gmx</code> / GIS file.
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <button class="btn btn-primary" data-action="open-map">Open Existing Project (.gmx)...</button>
+          <button class="btn" data-action="add-data" style="margin-left:8px;">Open GIS Data Directly...</button>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="margin:0 0 12px;font-family:var(--font-display);color:var(--geo-navy);">New Blank Templates</h3>
+        <div class="template-grid">
+          <div class="template-card" id="tplMap">
+            <div class="template-icon" data-icon="fullExtent"></div>
+            <div>
+              <div style="font-weight:700;color:var(--geo-navy);">Map</div>
+              <div style="font-size:11px;color:var(--geo-text-muted);">Start with a blank 2D map view</div>
+            </div>
+          </div>
+          <div class="template-card" id="tplGlobe">
+            <div class="template-icon" data-icon="scene3d"></div>
+            <div>
+              <div style="font-weight:700;color:var(--geo-navy);">Global Scene</div>
+              <div style="font-size:11px;color:var(--geo-text-muted);">Start with a 3D spherical globe</div>
+            </div>
+          </div>
+          <div class="template-card" id="tplLocal">
+            <div class="template-icon" data-icon="hillshade"></div>
+            <div>
+              <div style="font-weight:700;color:var(--geo-navy);">Local Scene</div>
+              <div style="font-size:11px;color:var(--geo-text-muted);">Start with a 3D terrain &amp; extrusion scene</div>
+            </div>
+          </div>
+          <div class="template-card" id="tplCatalog">
+            <div class="template-icon" data-icon="catalog"></div>
+            <div>
+              <div style="font-weight:700;color:var(--geo-navy);">Start Without Template</div>
+              <div style="font-size:11px;color:var(--geo-text-muted);">Browse local disks &amp; Catalog first</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Project Backstage Overlay -->
+  <div class="backstage" id="projectBackstage">
+    <div class="backstage-nav">
+      <button class="backstage-btn" id="btnCloseBackstage">&#8592; Back to Workspace</button>
+      <div style="height:1px;background:rgba(255,255,255,0.15);margin:8px 14px;"></div>
+      <button class="backstage-btn" data-action="show-start-page">New / Start Page</button>
+      <button class="backstage-btn" data-action="new-map">New Blank Map</button>
+      <button class="backstage-btn" data-action="open-map">Open Project (.gmx)...</button>
+      <button class="backstage-btn" data-action="save-map">Save Project</button>
+      <button class="backstage-btn" data-action="save-map-as">Save As...</button>
+      <div style="height:1px;background:rgba(255,255,255,0.15);margin:8px 14px;"></div>
+      <button class="backstage-btn" data-action="crs-dialog">Coordinate System</button>
+      <button class="backstage-btn" data-action="page-setup">Print Page Setup</button>
+      <button class="backstage-btn" data-action="about-app">About &amp; MIT License</button>
+      <button class="backstage-btn" data-action="exit-app">Exit Geodemia GIS</button>
+    </div>
+    <div class="backstage-content">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;">
+        <img src="../assets/icon.png" style="width:48px;height:48px;" />
+        <div>
+          <h2 style="margin:0;font-family:var(--font-display);color:var(--geo-navy);">Geodemia GIS — Project Settings</h2>
+          <div style="font-size:12px;color:var(--geo-text-muted);">Open-Source (MIT) Desktop GIS — 2D Maps, 3D Scenes, Charts, Geoprocessing &amp; Layouts</div>
+        </div>
+      </div>
+      <div class="grid-3" style="max-width:860px;">
+        <div class="backstage-card" data-action="new-map">
+          <h4 style="margin:0 0 6px;color:var(--geo-primary);">New Blank Map</h4>
+          <div style="font-size:11.5px;color:var(--geo-text-muted);">Clear current layers and start a fresh 2D/3D workspace.</div>
+        </div>
+        <div class="backstage-card" data-action="add-data">
+          <h4 style="margin:0 0 6px;color:var(--geo-primary);">Add GIS Data</h4>
+          <div style="font-size:11.5px;color:var(--geo-text-muted);">Load Shapefiles (.shp/.zip), GeoJSON, KML, CSV XY, or DEM rasters.</div>
+        </div>
+        <div class="backstage-card" data-action="open-map">
+          <h4 style="margin:0 0 6px;color:var(--geo-primary);">Open .gmx Project</h4>
+          <div style="font-size:11.5px;color:var(--geo-text-muted);">Open a saved Geodemia Map Document (.gmx) from disk.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Layer Context Menu -->
+  <div class="context-menu" id="layerContextMenu"></div>
+
+  <!-- Dynamic Modal Dialog -->
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-card" id="modalCard">
+      <div class="modal-head">
+        <span id="modalTitle">Dialog</span>
+        <button class="panel-close" id="modalCloseBtn">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-foot" id="modalFoot"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div class="toast-box" id="toastBox"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

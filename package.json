@@ -1,0 +1,73 @@
+{
+  "name": "geodemia-gis",
+  "version": "1.0.0",
+  "description": "Geodemia GIS - Standalone Desktop Geographic Information System",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node tests/verify_core.js",
+    "build": "electron-builder --win"
+  },
+  "author": "Geodemia",
+  "license": "MIT",
+  "dependencies": {
+    "@turf/turf": "^7.1.0",
+    "proj4": "^2.15.0",
+    "shpjs": "^6.1.0"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.geodemia.gis",
+    "productName": "Geodemia GIS",
+    "asar": true,
+    "asarUnpack": [
+      "assets/**"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "package.json",
+      "LICENSE",
+      "src/**/*",
+      "assets/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "fileAssociations": [
+      {
+        "ext": "gmx",
+        "name": "Geodemia Map Document",
+        "role": "Editor",
+        "icon": "assets/icon.ico"
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Geodemia GIS"
+    },
+    "portable": {
+      "artifactName": "Geodemia-GIS-Portable-${version}.exe"
+    }
+  }
+}
